@@ -1217,6 +1217,32 @@
     ['m_sl', 'm_tp', 'm_loss', 'm_gain'].forEach(function (id) { $(id).oninput = applySizing; });
     $('m_qty').oninput = renderCalc;
     $('m_buy').onclick = function () { openManual(1); }; $('m_sell').onclick = function () { openManual(-1); };
+    /* cajón de IA: explica la sesión o propone estrategias de estudio, con el contexto de la vela que estás viendo */
+    var chat = { hist: [], busy: false };
+    function chatAdd(cls, text) {
+      var box = $('ia_thread'), d = document.createElement('div'); d.className = 'msg ' + cls; d.textContent = text;
+      box.appendChild(d); box.scrollTop = box.scrollHeight;
+    }
+    async function chatAsk(q) {
+      q = (q || '').trim(); if (!q || chat.busy) return;
+      chatAdd('me', q);
+      if (!st.an || st.an.S.i < 0) { chatAdd('sys', 'Carga una sesión y avanza la repetición para que la IA tenga contexto.'); return; }
+      if (!aiReady()) { chatAdd('sys', 'Para activar la IA, pega tu clave en "Reglas y datos", sección Inteligencia artificial.'); return; }
+      var op = openPos(), recent = chat.hist.slice(-6).map(function (h) { return (h.who === 'me' ? 'Trader: ' : 'Tutor: ') + h.text; }).join('\n');
+      var user = aiContext() + (op ? '\nOperación abierta del trader: ' + (op.dir > 0 ? 'compra' : 'venta') + ' desde ' + n2(op.entry) + ', stop ' + (op.stop != null ? n2(op.stop) : 'sin stop') + ', objetivo ' + (op.target != null ? n2(op.target) : 'sin objetivo') + '.' : '') +
+        (recent ? '\n\nConversación reciente:\n' + recent : '') + '\n\nPregunta: ' + q;
+      var sys = AI_SYS + ' Responde en español, en párrafos cortos o viñetas. Si piden una estrategia, preséntala como plan de estudio con condiciones de entrada, stop, objetivo, riesgo y cuándo no operar. Nunca des órdenes en tiempo real.';
+      chat.hist.push({ who: 'me', text: q }); chat.busy = true; chatAdd('sys', 'Consultando a la IA…');
+      try { var text = await callModel({ sys: sys, user: user, label: q }); $('ia_thread').lastChild.remove(); chatAdd('bot', text); chat.hist.push({ who: 'bot', text: text }); }
+      catch (err) { $('ia_thread').lastChild.remove(); chatAdd('sys', aiErrText(err)); }
+      chat.busy = false;
+    }
+    function drawerOpen(on) { $('drawer').hidden = !on; $('ia_open').setAttribute('aria-expanded', on ? 'true' : 'false'); if (on) $('ia_in').focus(); }
+    $('ia_open').onclick = function () { drawerOpen($('drawer').hidden); };
+    $('ia_close').onclick = function () { drawerOpen(false); };
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('drawer').hidden) drawerOpen(false); });
+    $('ia_form').onsubmit = function (e) { e.preventDefault(); var v = $('ia_in').value; $('ia_in').value = ''; chatAsk(v); };
+    document.querySelectorAll('#drawer [data-q]').forEach(function (b) { b.onclick = function () { chatAsk(b.getAttribute('data-q')); }; });
     /* barra de operar siempre visible bajo el gráfico, como en NinjaTrader: no depende del zoom ni del panel */
     $('q_buy').onclick = function () { openManual(1); }; $('q_sell').onclick = function () { openManual(-1); };
     $('q_close').onclick = function () { $('m_close').click(); };
