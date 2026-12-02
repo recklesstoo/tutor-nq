@@ -714,7 +714,7 @@ details.card summary{padding:10px 12px;cursor:pointer;font:600 12px var(--f-disp
   function $(id) { return document.getElementById(id); }
   var INST = { NQ: 20, MNQ: 2 }, SERVER = 'traderos', CFG_KEY = 'tutor-entradas-cfg-v1';
   var st = { ticker: 'NQ', D: null, source: 'demo', all: [], day: null, an: null, cfg: Object.assign({}, E.DEF),
-             timer: null, tick: null, mode: 'c', rate: 3, visN: 90, pan: 0, sel: null, practice: false, ans: {}, pend: null, ind: { vwap: true, vol: true, rsi: true, macd: true, wr: true, vp: true, marks: true }, I: null,
+             timer: null, tick: null, mode: 'c', rate: 3, visN: 90, pan: 0, vz: null, sel: null, practice: false, ans: {}, pend: null, ind: { vwap: true, vol: true, rsi: true, macd: true, wr: true, vp: true, marks: true }, I: null,
              hover: null, hits: [], hist: [], h5: [], mt: [], mIdx: -1, ldrag: null, path: null, pk: 0, pj: -1, tickChecked: -1, cache: {}, loadSeq: 0, csv: null };
 
   try { var saved = JSON.parse(localStorage.getItem(CFG_KEY) || 'null'); if (saved) { Object.assign(st.cfg, saved.cfg || {}); st.practice = !!saved.practice; if (INST[saved.ticker]) st.ticker = saved.ticker; if (saved.ind) Object.assign(st.ind, saved.ind); } } catch (e) {}
@@ -948,7 +948,7 @@ details.card summary{padding:10px 12px;cursor:pointer;font:600 12px var(--f-disp
     if (!keepIdx) { st.mt = []; msg(''); }
     var n = keepIdx || 0;
     if (!n) { n = st.day.bars.length; for (var i = 0; i < st.day.bars.length; i++) if ((st.day.bars[i].t - st.day.sessStart) / MIN >= startRel) { n = i + 1; break; } }
-    $('scrub').max = st.day.bars.length; st.pan = 0; st.sel = null;
+    $('scrub').max = st.day.bars.length; st.pan = 0; st.vz = null; st.sel = null;
     rebuild(Math.min(n, st.day.bars.length));
     if (!keepIdx && aiAutoOn() && st.an.S.rel >= 925 && st.an.S.rel < 930) askAI('pre', null);
   }
@@ -1623,20 +1623,27 @@ details.card summary{padding:10px 12px;cursor:pointer;font:600 12px var(--f-disp
     var AX = 78, BX = 22, TP = 24, pw = W - AX, ph = H - BX - TP - paneH;
     x.fillStyle = C.bg; x.fillRect(0, 0, W, H); st.hits = [];
     if (!cs.length) return;
-    var n = st.visN; st.pan = Math.max(0, Math.min(st.pan, cs.length - 5));
-    var end = cs.length - st.pan, start = Math.max(0, end - n), slot = pw / (n + Math.max(4, Math.round(n * 0.18)));   /* margen libre a la derecha para las etiquetas */
-    st.geom = { start: start, end: end, slot: slot, pw: pw, cs: cs };
-    function X(k) { return (k - start + 0.5) * slot; }
+    var n = st.visN, RM = 6;   /* RM: velas de aire a la derecha de la última, como en TradingView */
+    st.pan = Math.max(-(n - 6), Math.min(st.pan, cs.length - 5));
+    var slot = pw / (n + RM), startF = cs.length - st.pan - n;
+    var end = Math.min(cs.length, Math.ceil(startF + n)), start = Math.max(0, Math.floor(startF));
+    st.geom = { start: start, end: end, startF: startF, n: n, RM: RM, slot: slot, pw: pw, cs: cs };
+    function X(k) { return (k - startF + 0.5) * slot; }
+    var live = st.pan <= 0;
+    var bwI = Math.max(1, Math.min(13, Math.floor(slot * 0.72))); if (bwI > 1 && bwI % 2 === 0) bwI--;   /* ancho impar: la mecha queda justo en el centro del cuerpo */
+    function BX0(k) { return Math.round(X(k)) - (bwI - 1) / 2; }
     function idxOf(t) { var lo = 0, hi = cs.length - 1, r = 0; while (lo <= hi) { var m = (lo + hi) >> 1; if (cs[m].t <= t) { r = m; lo = m + 1; } else hi = m - 1; } return r; }
     var selEv = st.sel != null ? S.events[st.sel] : null;
     function hidden(su) { return st.pend != null && su.ev === st.pend; }
-    function focus(su) { return (su.status === 'open' && st.pan === 0) || (selEv && (selEv.setup === su.id || selEv.ofSetup === su.id)); }
+    function focus(su) { return (su.status === 'open' && live) || (selEv && (selEv.setup === su.id || selEv.ofSetup === su.id)); }
 
     var lo = Infinity, hi = -Infinity;
     for (i = start; i < end; i++) { if (cs[i].l < lo) lo = cs[i].l; if (cs[i].h > hi) hi = cs[i].h; }
     S.setups.forEach(function (su) { if (hidden(su) || !focus(su)) return; var k = idxOf(su.ct); if (k < start - 2 || k >= end) return; lo = Math.min(lo, su.stop, su.target); hi = Math.max(hi, su.stop, su.target); });
-    if (st.pan === 0) st.mt.forEach(function (tr) { if (tr.status !== 'open') return; [tr.stop, tr.target].forEach(function (v) { if (v != null && Math.abs(v - tr.entry) <= 400) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }); });
+    if (live) st.mt.forEach(function (tr) { if (tr.status !== 'open') return; [tr.stop, tr.target].forEach(function (v) { if (v != null && Math.abs(v - tr.entry) <= 400) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }); });
     var pad = (hi - lo) * 0.08 || 5; lo -= pad; hi += pad;
+    st.geom.alo = lo; st.geom.ahi = hi;
+    if (st.vz) { lo = st.vz.lo; hi = st.vz.hi; }
     if (st.ldrag) { lo = st.ldrag.lo; hi = st.ldrag.hi; }   /* la escala no se mueve mientras arrastras una línea */
     st.geom.lo = lo; st.geom.hi = hi; st.geom.TP = TP; st.geom.ph = ph;
     function Y(p) { return TP + (hi - p) / (hi - lo) * ph; }
@@ -1659,8 +1666,8 @@ details.card summary{padding:10px 12px;cursor:pointer;font:600 12px var(--f-disp
       flush(end - 1);
     });
     /* cuadrícula */
-    var stp = niceStep(hi - lo, 7); x.strokeStyle = C.grid; x.lineWidth = 1; x.textAlign = 'left';
-    for (var p = Math.ceil(lo / stp) * stp; p < hi; p += stp) { var gy = Math.round(Y(p)) + 0.5; x.beginPath(); x.moveTo(0, gy); x.lineTo(pw, gy); x.stroke(); x.fillStyle = C.muted; x.fillText(fmtP(p), pw + 6, gy); }
+    var gl = [], stp = niceStep(hi - lo, Math.max(4, Math.round(ph / 55))); x.strokeStyle = C.grid; x.lineWidth = 1; x.textAlign = 'left';
+    for (var p = Math.ceil(lo / stp) * stp; p < hi; p += stp) { var gy = Math.round(Y(p)) + 0.5; x.beginPath(); x.moveTo(0, gy); x.lineTo(pw, gy); x.stroke(); gl.push({ y: gy, text: fmtP(p) }); }
     x.strokeStyle = C.line; x.beginPath(); x.moveTo(pw + 0.5, 0); x.lineTo(pw + 0.5, H - BX); x.moveTo(0, H - BX + 0.5); x.lineTo(W, H - BX + 0.5); x.stroke();
     var lastLab = -99, labStep = cfg.tf >= 240 ? 1440 : cfg.tf >= 60 ? 360 : cfg.tf >= 15 ? 60 : cfg.tf >= 5 ? 30 : 10; x.textAlign = 'center';
     for (i = start; i < end; i++) {
@@ -1735,12 +1742,11 @@ details.card summary{padding:10px 12px;cursor:pointer;font:600 12px var(--f-disp
       }
     });
     /* velas */
-    var bw = Math.max(1, Math.min(14, slot * 0.68));
     for (i = start; i < end; i++) {
       var k = cs[i], up = k.c >= k.o, cc = up ? C.up : C.down, cx2 = Math.round(X(i)) + 0.5;
-      x.strokeStyle = cc; x.lineWidth = 1; x.beginPath(); x.moveTo(cx2, Y(k.h)); x.lineTo(cx2, Y(k.l)); x.stroke();
-      var yo = Y(k.o), yc = Y(k.c), top = Math.min(yo, yc), hh = Math.max(1, Math.abs(yc - yo));
-      x.fillStyle = cc; x.fillRect(cx2 - bw / 2, top, bw, hh);
+      var yh = Math.round(Y(k.h)), yl = Math.round(Y(k.l)), yo = Math.round(Y(k.o)), yc = Math.round(Y(k.c)), top = Math.min(yo, yc), hh = Math.max(1, Math.abs(yc - yo));
+      x.fillStyle = cc; x.fillRect(cx2 - 0.5, yh, 1, Math.max(1, yl - yh + 1));
+      x.fillRect(BX0(i), top, bwI, hh);
     }
     if (st.ind.vwap) {
       x.strokeStyle = C.vwap; x.lineWidth = 1.6; x.beginPath(); var pen = false;
@@ -1803,10 +1809,12 @@ details.card summary{padding:10px 12px;cursor:pointer;font:600 12px var(--f-disp
     /* etiquetas en el eje de precios */
     var last = cs[end - 1];
     tags.push({ y: Y(last.c), text: fmtP(last.c), fg: C.bg, bg: last.c >= last.o ? C.up : C.down, px: true });
-    if (st.pan === 0) tags.push({ y: Y(last.c) + 0.01, text: barLeft(), fg: C.ink, bg: C.surface, border: C.line });
+    if (live) tags.push({ y: Y(last.c) + 0.01, text: barLeft(), fg: C.ink, bg: C.surface, border: C.line });
     tags.sort(function (a, b) { return a.y - b.y; });
     for (i = 1; i < tags.length; i++) if (tags[i].y - tags[i - 1].y < 15) tags[i].y = tags[i - 1].y + 15;
-    x.font = '500 10.5px "IBM Plex Mono", ui-monospace, monospace'; x.textAlign = 'left';
+    x.font = '11px "IBM Plex Mono", ui-monospace, monospace'; x.textAlign = 'left'; x.textBaseline = 'middle';
+    gl.forEach(function (g) { for (var q = 0; q < tags.length; q++) if (Math.abs(tags[q].y - g.y) < 14) return; if (g.y < 8 || g.y > TP + ph - 4) return; x.fillStyle = C.muted; x.fillText(g.text, pw + 6, g.y); });
+    x.font = '500 10.5px "IBM Plex Mono", ui-monospace, monospace';
     tags.forEach(function (t) {
       if (t.y < 8 || t.y > TP + ph + 2) return;
       x.fillStyle = t.bg; x.fillRect(pw + 2, t.y - 7, AX - 4, 14);
@@ -1816,7 +1824,7 @@ details.card summary{padding:10px 12px;cursor:pointer;font:600 12px var(--f-disp
 
     /* paneles de indicadores */
     var hovering = st.hover && st.hover.x < pw && st.hover.y > TP && st.hover.y < H - BX;
-    var hk = hovering ? Math.max(start, Math.min(end - 1, Math.floor(st.hover.x / slot) + start)) : end - 1;
+    var hk = hovering ? Math.max(start, Math.min(end - 1, Math.round(st.hover.x / slot - 0.5 + startF))) : end - 1;
     var py = TP + ph;
     function plot(arr, Yf, color, lw) {
       x.strokeStyle = color; x.lineWidth = lw || 1.4; x.setLineDash([]); x.beginPath(); var on = false;
@@ -1835,7 +1843,7 @@ details.card summary{padding:10px 12px;cursor:pointer;font:600 12px var(--f-disp
       if (q[0] === 'vol') {
         var mv = 0; for (k = start; k < end; k++) { if (cs[k].v > mv) mv = cs[k].v; if (I.vavg[k] > mv) mv = I.vavg[k]; }
         if (mv > 0) {
-          for (k = start; k < end; k++) { var bh = cs[k].v / mv * (bot - top); x.fillStyle = A(cs[k].c >= cs[k].o ? C.up : C.down, 0.6); x.fillRect(Math.round(X(k)) + 0.5 - bw / 2, bot - bh, bw, bh); }
+          for (k = start; k < end; k++) { var bh = cs[k].v / mv * (bot - top); x.fillStyle = A(cs[k].c >= cs[k].o ? C.up : C.down, 0.6); x.fillRect(BX0(k), bot - bh, bwI, bh); }
           plot(I.vavg, function (v) { return bot - v / mv * (bot - top); }, C.muted, 1);
         }
         title = 'Volumen ' + fmtN(cs[hk].v) + (I.vavg[hk] ? ' · promedio de 20 velas ' + fmtN(Math.round(I.vavg[hk])) : '');
@@ -1851,7 +1859,7 @@ details.card summary{padding:10px 12px;cursor:pointer;font:600 12px var(--f-disp
         var m = 0; for (k = start; k < end; k++) [I.macd[k], I.sig[k], I.hist[k]].forEach(function (v) { if (v != null && Math.abs(v) > m) m = Math.abs(v); });
         m = m || 1; var mid = (top + bot) / 2, Ym = function (v) { return mid - v / m * (bot - top) / 2; };
         ref(mid, '0');
-        for (k = start; k < end; k++) { var hv = I.hist[k]; if (hv == null) continue; x.fillStyle = A(hv >= 0 ? C.up : C.down, 0.55); x.fillRect(Math.round(X(k)) + 0.5 - bw / 2, Math.min(mid, Ym(hv)), bw, Math.abs(Ym(hv) - mid)); }
+        for (k = start; k < end; k++) { var hv = I.hist[k]; if (hv == null) continue; x.fillStyle = A(hv >= 0 ? C.up : C.down, 0.55); x.fillRect(BX0(k), Math.min(mid, Ym(hv)), bwI, Math.abs(Ym(hv) - mid)); }
         plot(I.macd, Ym, C.accent); plot(I.sig, Ym, C.orb, 1.2);
         title = 'MACD 12·26·9 · ' + f1(I.macd[hk]) + ' · señal ' + f1(I.sig[hk]) + ' · histograma ' + f1(I.hist[hk]);
       }
@@ -1865,13 +1873,15 @@ details.card summary{padding:10px 12px;cursor:pointer;font:600 12px var(--f-disp
       x.moveTo(Math.round(X(hk)) + 0.5, TP); x.lineTo(Math.round(X(hk)) + 0.5, H - BX);
       if (st.hover.y < TP + ph) { x.moveTo(0, st.hover.y + 0.5); x.lineTo(pw, st.hover.y + 0.5); }
       x.stroke(); x.setLineDash([]);
+      var dt = new Date(ro.t - ro.rel * MIN + 6 * HOUR), tl = ('0' + dt.getUTCDate()).slice(-2) + '/' + ('0' + (dt.getUTCMonth() + 1)).slice(-2) + ' ' + hhmm(ro.t), tw = x.measureText(tl).width + 12, tx = Math.max(0, Math.min(pw - tw, X(hk) - tw / 2));
+      x.fillStyle = C.muted; x.fillRect(tx, H - BX + 1, tw, BX - 2); x.fillStyle = C.bg; x.textAlign = 'center'; x.fillText(tl, tx + tw / 2, H - BX / 2 + 0.5);
       if (st.hover.y < TP + ph) {
         var hp = hi - (st.hover.y - TP) / ph * (hi - lo);
         x.fillStyle = C.muted; x.fillRect(pw + 2, st.hover.y - 7, AX - 4, 14); x.fillStyle = C.bg; x.textAlign = 'left'; x.fillText(fmtP(hp), pw + 6, st.hover.y + 0.5);
       }
     }
     $('readout').innerHTML = '<b>' + hhmm(ro.t) + '</b> A <b>' + fmtP(ro.o) + '</b> Máx <b>' + fmtP(ro.h) + '</b> Mín <b>' + fmtP(ro.l) + '</b> C <b>' + fmtP(ro.c) + '</b>' + (st.ind.vwap && I.vwap[hk] != null ? ' VWAP <b>' + fmtP(I.vwap[hk]) + '</b>' : '');
-    $('follow').hidden = st.pan === 0;
+    $('follow').hidden = live && !st.vz;
   }
 
   function render() {
@@ -1986,12 +1996,12 @@ details.card summary{padding:10px 12px;cursor:pointer;font:600 12px var(--f-disp
     $('jump').onchange = function () {
       if (this.value === '') return; var rel = +this.value, n = st.day.bars.length; stop();
       for (var i = 0; i < st.day.bars.length; i++) if ((st.day.bars[i].t - st.day.sessStart) / MIN >= rel) { n = i + 1; break; }
-      this.value = ''; st.pan = 0; st.sel = null; rebuild(n);
+      this.value = ''; st.pan = 0; st.vz = null; st.sel = null; rebuild(n);
     };
-    $('scrub').oninput = function () { stop(); st.pan = 0; st.sel = null; rebuild(+this.value); };
-    $('zin').onclick = function () { st.visN = Math.max(30, Math.round(st.visN * 0.75)); draw(); };
-    $('zout').onclick = function () { st.visN = Math.min(900, Math.round(st.visN * 1.33)); draw(); };
-    $('follow').onclick = function () { st.pan = 0; draw(); };
+    $('scrub').oninput = function () { stop(); st.pan = 0; st.vz = null; st.sel = null; rebuild(+this.value); };
+    $('zin').onclick = function () { zoomAt(st.geom ? st.geom.pw * 0.8 : 0, st.visN * 0.75); };
+    $('zout').onclick = function () { zoomAt(st.geom ? st.geom.pw * 0.8 : 0, st.visN * 1.33); };
+    $('follow').onclick = function () { st.pan = 0; st.vz = null; draw(); };
 
     $('tutor').addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-ans]'); if (!b || st.pend == null) return;
@@ -2029,28 +2039,77 @@ details.card summary{padding:10px 12px;cursor:pointer;font:600 12px var(--f-disp
       else if ((p - cur) * tr.dir < 0.25) p = cur + tr.dir * 0.25;                       /* el objetivo tampoco */
       tr[k] = p; msg(''); renderTrade(); draw();
     }
+    /* zoom y desplazamiento como en TradingView: la rueda y el pellizco acercan hacia el punto que miras,
+       arrastrar mueve el tiempo (y el precio si el gesto es vertical), arrastrar el eje de precios lo estira */
+    var ptrs = {}, pinch = null;
+    function nPtr() { return Object.keys(ptrs).length; }
+    function zoomAt(px, newN) {
+      var g = st.geom; if (!g) return; newN = Math.max(20, Math.min(900, newN));
+      var anchor = g.startF + px / g.slot, slot2 = g.pw / (newN + g.RM);
+      st.visN = newN; st.pan = g.cs.length - (anchor - px / slot2 + newN); draw();
+    }
+    function priceZoom(f) {
+      var g = st.geom; if (!g) return; var lo = st.vz ? st.vz.lo : g.lo, hi = st.vz ? st.vz.hi : g.hi, mid = (lo + hi) / 2, half = Math.max(2, (hi - lo) / 2 * f);
+      st.vz = { lo: mid - half, hi: mid + half };
+    }
+    function resetView() { st.pan = 0; st.vz = null; draw(); }
     cv.addEventListener('pointerdown', function (e) {
       var p = pos(e), hit = lineHit(p, e.pointerType === 'mouse' ? 7 : 22);
       try { cv.setPointerCapture(e.pointerId); } catch (x) {}
+      ptrs[e.pointerId] = p;
+      if (nPtr() === 2) {   /* dos dedos: pellizco */
+        var q = Object.keys(ptrs).map(function (k) { return ptrs[k]; });
+        pinch = { d: Math.max(10, Math.abs(q[0].x - q[1].x)), n: st.visN }; drag = null; return;
+      }
       if (hit) { st.ldrag = { key: hit === 'new' ? null : hit, lo: st.geom.lo, hi: st.geom.hi }; e.preventDefault(); draw(); return; }
-      drag = { x: e.clientX, pan: st.pan, moved: false };
+      var g = st.geom;
+      if (g && p.x > g.pw) { drag = { axis: true, y: p.y, lo: g.lo, hi: g.hi, moved: false }; return; }   /* eje de precios */
+      drag = { x: p.x, y: p.y, pan: st.pan, lo: g ? g.lo : 0, hi: g ? g.hi : 0, vert: false, moved: false };
     });
     cv.addEventListener('pointermove', function (e) {
       st.hover = pos(e);
+      if (ptrs[e.pointerId]) ptrs[e.pointerId] = st.hover;
+      if (pinch && nPtr() === 2) {
+        var q = Object.keys(ptrs).map(function (k) { return ptrs[k]; }), d = Math.max(10, Math.abs(q[0].x - q[1].x));
+        zoomAt((q[0].x + q[1].x) / 2, pinch.n * pinch.d / d); st.hover = null; return;
+      }
       if (st.ldrag) { dragLine(st.hover.y); return; }
-      cv.style.cursor = lineHit(st.hover) ? 'ns-resize' : 'crosshair';
-      if (drag && st.geom) { var d = Math.round((e.clientX - drag.x) / st.geom.slot); if (d) drag.moved = true; st.pan = Math.max(0, drag.pan + d); }
+      cv.style.cursor = st.geom && st.hover.x > st.geom.pw ? 'ns-resize' : lineHit(st.hover) ? 'ns-resize' : 'crosshair';
+      if (drag && st.geom) {
+        var g = st.geom;
+        if (drag.axis) {   /* estirar la escala de precios */
+          var dy = st.hover.y - drag.y; if (Math.abs(dy) > 2) drag.moved = true;
+          var f = Math.exp(-dy / 160), mid = (drag.lo + drag.hi) / 2, half = Math.max(2, (drag.hi - drag.lo) / 2 * f);
+          if (drag.moved) st.vz = { lo: mid - half, hi: mid + half };
+        } else {
+          var dx = st.hover.x - drag.x, dy2 = st.hover.y - drag.y;
+          if (Math.abs(dx) > 3 || Math.abs(dy2) > 3) drag.moved = true;
+          st.pan = drag.pan + dx / g.slot;
+          if (drag.vert || Math.abs(dy2) > 10) {   /* el precio solo se mueve si el gesto es claramente vertical */
+            drag.vert = true; var per = (drag.hi - drag.lo) / g.ph;
+            st.vz = { lo: drag.lo + dy2 * per, hi: drag.hi + dy2 * per };
+          }
+        }
+      }
       draw();
     });
     function endDrag(e) {
+      if (e) { delete ptrs[e.pointerId]; if (nPtr() < 2) pinch = null; } else { ptrs = {}; pinch = null; }
       if (st.ldrag) { st.ldrag = null; drag = null; render(); return; }
       var was = drag; drag = null; if (!e || (was && was.moved)) return;
+      if (was && was.axis) return;
       var p = pos(e); for (var i = st.hits.length - 1; i >= 0; i--) { var h = st.hits[i]; if (p.x >= h.x && p.x <= h.x + h.w && p.y >= h.y && p.y <= h.y + h.h) { if (st.pend !== h.id) { st.sel = st.sel === h.id ? null : h.id; render(); } return; } }
     }
-    cv.addEventListener('pointerup', endDrag);
+    cv.addEventListener('pointerup', function (e) { endDrag(e); if (e.pointerType !== 'mouse') { st.hover = null; draw(); } });
     cv.addEventListener('pointercancel', function () { endDrag(null); });
-    cv.addEventListener('pointerleave', function () { st.hover = null; draw(); });
-    cv.addEventListener('wheel', function (e) { e.preventDefault(); st.visN = Math.max(30, Math.min(900, Math.round(st.visN * (e.deltaY > 0 ? 1.15 : 0.87)))); draw(); }, { passive: false });
+    cv.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') { st.hover = null; draw(); } });
+    cv.addEventListener('dblclick', function (e) { if (st.geom && pos(e).x > st.geom.pw) { st.vz = null; draw(); } else resetView(); });
+    cv.addEventListener('wheel', function (e) {
+      e.preventDefault(); var g = st.geom; if (!g) return;
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { st.pan -= e.deltaX / g.slot; draw(); return; }   /* trackpad: desplazamiento lateral */
+      if (pos(e).x > g.pw) { priceZoom(e.deltaY > 0 ? 1.1 : 0.9); draw(); return; }
+      zoomAt(Math.min(pos(e).x, g.pw), st.visN * (e.deltaY > 0 ? 1.12 : 0.89));
+    }, { passive: false });
 
     document.addEventListener('keydown', function (e) {
       var tag = (e.target.tagName || '').toLowerCase(); if (tag === 'input' || tag === 'select' || tag === 'textarea' || e.metaKey || e.ctrlKey || e.altKey) return;
