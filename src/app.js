@@ -329,6 +329,7 @@
   }
   function closeManual(tr, price, reason, iExit, tExit) {
     tr.status = 'closed'; tr.exit = price; tr.reason = reason; tr.iExit = iExit; tr.tExit = tExit; tr.pts = (price - tr.entry) * tr.dir;
+    msg((tr.dir > 0 ? 'Compra' : 'Venta') + ' cerrada por ' + reason + ' en ' + fmtP(price) + ' · ' + sgn(tr.pts) + ' pts · ' + money(tr.pts * (INST[st.ticker] || 20) * tr.qty));
   }
   function hitCheck(tr, lo, hi, j, t) {
     if (tr.dir > 0) { if (tr.stop != null && lo <= tr.stop) closeManual(tr, tr.stop, 'stop', j, t); else if (tr.target != null && hi >= tr.target) closeManual(tr, tr.target, 'objetivo', j, t); }
