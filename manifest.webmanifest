@@ -1,0 +1,17 @@
+{
+  "name": "Tutor de Entradas y Salidas",
+  "short_name": "Tutor NQ",
+  "description": "Replay vela a vela de NQ/MNQ con tutor de entradas, operación manual y lectura de IA.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0E181C",
+  "theme_color": "#0E181C",
+  "lang": "es",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
