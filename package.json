@@ -1,0 +1,26 @@
+{
+  "name": "tutor-nq-escritorio",
+  "productName": "Tutor de Entradas y Salidas",
+  "version": "1.0.0",
+  "description": "Instalador de escritorio del tutor de entradas y salidas para NQ/MNQ.",
+  "main": "electron/main.js",
+  "author": "José Morales",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "com.recklesstoo.tutor-nq",
+    "productName": "Tutor de Entradas y Salidas",
+    "directories": { "output": "release", "buildResources": "build" },
+    "files": ["electron/**/*", "build/icon.png", "package.json"],
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.png" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "createStartMenuShortcut": true, "shortcutName": "Tutor NQ" }
+  }
+}

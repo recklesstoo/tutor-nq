@@ -3,3 +3,5 @@ shot.py
 *.png
 __pycache__/
 node_modules/
+
+release/
