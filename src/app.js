@@ -343,6 +343,9 @@
       st.mt = st.mt.filter(function (tr) { return tr.i <= target; });
       st.mt.forEach(function (tr) { if (tr.status === 'closed' && tr.iExit > target) { tr.status = 'open'; tr.exit = tr.reason = tr.iExit = tr.tExit = tr.pts = null; } });
     } else for (j = st.mIdx + 1; j <= target; j++) if (j !== st.tickChecked) evalBar(j);
+    /* al llegar al final de la sesión, lo que siga abierto se cierra al último precio: no queda operación "en el aire" */
+    var bars = st.day && st.day.bars, last = bars && bars.length - 1;
+    if (last >= 0 && target >= last) st.mt.forEach(function (tr) { if (tr.status === 'open') closeManual(tr, bars[last].c, 'fin de sesión', last, bars[last].t); });
     st.mIdx = target;
   }
   /* Cálculo de contratos según la pérdida máxima y la ganancia buscada. */
