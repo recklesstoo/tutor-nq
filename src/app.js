@@ -1217,6 +1217,8 @@
     ['m_sl', 'm_tp', 'm_loss', 'm_gain'].forEach(function (id) { $(id).oninput = applySizing; });
     $('m_qty').oninput = renderCalc;
     $('m_buy').onclick = function () { openManual(1); }; $('m_sell').onclick = function () { openManual(-1); };
+    /* en el celular el gráfico va solo; el razonamiento y las operaciones se abren con un botón */
+    $('showWhy').onclick = function () { var on = !document.body.classList.contains('why-on'); document.body.classList.toggle('why-on', on); this.setAttribute('aria-expanded', on ? 'true' : 'false'); this.textContent = on ? 'Ocultar razonamiento' : 'Razonamiento y operaciones'; };
     $('m_close').onclick = function () { var p = openPos(); if (!p) return; closeManual(p, curPrice(), 'manual', st.tick ? st.an.S.i + 1 : st.an.S.i, simNow()); msg(''); render(); };
     $('m_be').onclick = function () {
       var p = openPos(); if (!p) return;
