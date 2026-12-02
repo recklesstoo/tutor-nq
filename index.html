@@ -172,13 +172,21 @@ details.card summary{padding:10px 12px;cursor:pointer;font:600 12px var(--f-disp
 .csv input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
 @media (max-width:980px){.grid{grid-template-columns:minmax(0,1fr)} .chartbox{height:400px} .zoom{right:84px} .brand{flex-basis:100%}}
 .why-btn{display:none}
+.qbar{display:none}
+.qbar .qq{display:flex;flex-direction:column;font-size:11px;color:var(--muted);text-align:center}
+.qbar .qq input{width:100%;text-align:center;font-size:15px;padding:4px}
+.qbar #q_msg{grid-column:1/-1;margin:0;min-height:0}
+.qbar #q_msg:empty{display:none}
 @media (max-width:600px){
   .why-btn{display:inline-flex;position:absolute;left:6px;bottom:6px;z-index:2;min-height:30px;padding:2px 10px;font-size:12px;background:var(--surface)}
   .side{display:none}
+  .qbar{display:grid;grid-template-columns:1fr 84px 1fr;gap:6px;align-items:end}
+  .qbar .btn{min-height:46px;font-weight:600;font-size:16px}
+  .qbar #q_close{grid-column:1/-1;min-height:36px;font-size:13px;font-weight:500}
   body.why-on .side{display:flex}
   .brand{display:none}
-  .chartbox{height:calc(100svh - 150px);min-height:460px}
-  body.why-on .chartbox{height:max(460px,calc(100svh - 190px))}
+  .chartbox{height:max(340px,calc(100svh - 300px));min-height:340px}
+  body.why-on .chartbox{height:max(340px,calc(100svh - 300px))}
   .wrap{padding:6px 6px 16px;gap:8px}
   .top{gap:6px}
   .brand span{display:none}
@@ -236,6 +244,13 @@ details.card summary{padding:10px 12px;cursor:pointer;font:600 12px var(--f-disp
           <button class="btn" id="zout" type="button" aria-label="Alejar">−</button>
           <button class="btn" id="zin" type="button" aria-label="Acercar">+</button>
         </div>
+      </div>
+      <div class="qbar" id="qbar" aria-label="Operar">
+        <button class="btn sell" id="q_sell" type="button">Vender</button>
+        <label class="qq">Contratos<input type="number" id="q_qty" min="1" max="50" step="1" value="1"></label>
+        <button class="btn buy" id="q_buy" type="button">Comprar</button>
+        <button class="btn pri" id="q_close" type="button" disabled>Cerrar operación</button>
+        <p class="fine" id="q_msg" role="status"></p>
       </div>
       <div class="transport">
         <div class="grp">
@@ -1880,6 +1895,12 @@ details.card summary{padding:10px 12px;cursor:pointer;font:600 12px var(--f-disp
     ['m_sl', 'm_tp', 'm_loss', 'm_gain'].forEach(function (id) { $(id).oninput = applySizing; });
     $('m_qty').oninput = renderCalc;
     $('m_buy').onclick = function () { openManual(1); }; $('m_sell').onclick = function () { openManual(-1); };
+    /* barra de operar siempre visible bajo el gráfico, como en NinjaTrader: no depende del zoom ni del panel */
+    $('q_buy').onclick = function () { openManual(1); }; $('q_sell').onclick = function () { openManual(-1); };
+    $('q_close').onclick = function () { $('m_close').click(); };
+    $('q_qty').oninput = function () { $('m_qty').value = this.value; };
+    $('m_qty').oninput = function () { $('q_qty').value = this.value; };
+    setInterval(function () { $('q_close').disabled = !openPos(); $('q_msg').textContent = $('m_msg').textContent; }, 300);
     /* en el celular el gráfico va solo; el razonamiento y las operaciones se abren con un botón */
     $('showWhy').onclick = function () { var on = !document.body.classList.contains('why-on'); document.body.classList.toggle('why-on', on); this.setAttribute('aria-expanded', on ? 'true' : 'false'); this.textContent = on ? 'Ocultar razonamiento' : 'Razonamiento y operaciones'; };
     $('m_close').onclick = function () { var p = openPos(); if (!p) return; closeManual(p, curPrice(), 'manual', st.tick ? st.an.S.i + 1 : st.an.S.i, simNow()); msg(''); render(); };
