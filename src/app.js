@@ -1253,12 +1253,13 @@
     /* líneas de mi operación: se arrastran en el gráfico, como en TradingView */
     function yOf(p) { var g = st.geom; return g.TP + (g.hi - p) / (g.hi - g.lo) * g.ph; }
     function pOf(y) { var g = st.geom; return Math.round((g.hi - (y - g.TP) / g.ph * (g.hi - g.lo)) * 4) / 4; }
-    function lineHit(p) {
-      var tr = st.an && st.an.S.i >= 0 ? openPos() : null, g = st.geom;
+    function lineHit(p, tol) {
+      var tr = st.an && st.an.S.i >= 0 ? openPos() : null, g = st.geom; tol = tol || 7;
       if (!tr || !g || g.lo == null || p.x > g.pw || p.y < g.TP - 4 || p.y > g.TP + g.ph + 4) return null;
-      if (tr.stop != null && Math.abs(p.y - yOf(tr.stop)) <= 7) return 'stop';
-      if (tr.target != null && Math.abs(p.y - yOf(tr.target)) <= 7) return 'target';
-      if ((tr.stop == null || tr.target == null) && Math.abs(p.y - yOf(tr.entry)) <= 7) return 'new';
+      /* con el dedo la zona de agarre es más ancha; con el ratón, la fina de siempre */
+      if (tr.stop != null && Math.abs(p.y - yOf(tr.stop)) <= tol) return 'stop';
+      if (tr.target != null && Math.abs(p.y - yOf(tr.target)) <= tol) return 'target';
+      if ((tr.stop == null || tr.target == null) && Math.abs(p.y - yOf(tr.entry)) <= tol) return 'new';
       return null;
     }
     function dragLine(y) {
@@ -1274,7 +1275,7 @@
       tr[k] = p; msg(''); renderTrade(); draw();
     }
     cv.addEventListener('pointerdown', function (e) {
-      var p = pos(e), hit = lineHit(p);
+      var p = pos(e), hit = lineHit(p, e.pointerType === 'mouse' ? 7 : 22);
       try { cv.setPointerCapture(e.pointerId); } catch (x) {}
       if (hit) { st.ldrag = { key: hit === 'new' ? null : hit, lo: st.geom.lo, hi: st.geom.hi }; e.preventDefault(); draw(); return; }
       drag = { x: e.clientX, pan: st.pan, moved: false };

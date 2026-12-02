@@ -183,7 +183,7 @@ details.card summary{padding:10px 12px;cursor:pointer;font:600 12px var(--f-disp
   .inds{flex-wrap:nowrap;overflow-x:auto;padding:6px 8px;gap:6px;-webkit-overflow-scrolling:touch}
   .inds>span{display:none}
   .inds .tog{white-space:nowrap;padding:3px 9px;font-size:12px}
-  .chartbox{height:min(70vh,640px);min-height:360px}
+  .chartbox{height:max(460px,calc(100svh - 190px));min-height:460px}
   .readout{font-size:10px;left:6px;right:6px;overflow:hidden;text-overflow:clip}
   .zoom{top:auto;bottom:6px;right:6px}
   .zoom .btn{min-height:30px;padding:2px 10px;font-size:13px}
@@ -1910,12 +1910,13 @@ details.card summary{padding:10px 12px;cursor:pointer;font:600 12px var(--f-disp
     /* líneas de mi operación: se arrastran en el gráfico, como en TradingView */
     function yOf(p) { var g = st.geom; return g.TP + (g.hi - p) / (g.hi - g.lo) * g.ph; }
     function pOf(y) { var g = st.geom; return Math.round((g.hi - (y - g.TP) / g.ph * (g.hi - g.lo)) * 4) / 4; }
-    function lineHit(p) {
-      var tr = st.an && st.an.S.i >= 0 ? openPos() : null, g = st.geom;
+    function lineHit(p, tol) {
+      var tr = st.an && st.an.S.i >= 0 ? openPos() : null, g = st.geom; tol = tol || 7;
       if (!tr || !g || g.lo == null || p.x > g.pw || p.y < g.TP - 4 || p.y > g.TP + g.ph + 4) return null;
-      if (tr.stop != null && Math.abs(p.y - yOf(tr.stop)) <= 7) return 'stop';
-      if (tr.target != null && Math.abs(p.y - yOf(tr.target)) <= 7) return 'target';
-      if ((tr.stop == null || tr.target == null) && Math.abs(p.y - yOf(tr.entry)) <= 7) return 'new';
+      /* con el dedo la zona de agarre es más ancha; con el ratón, la fina de siempre */
+      if (tr.stop != null && Math.abs(p.y - yOf(tr.stop)) <= tol) return 'stop';
+      if (tr.target != null && Math.abs(p.y - yOf(tr.target)) <= tol) return 'target';
+      if ((tr.stop == null || tr.target == null) && Math.abs(p.y - yOf(tr.entry)) <= tol) return 'new';
       return null;
     }
     function dragLine(y) {
@@ -1931,7 +1932,7 @@ details.card summary{padding:10px 12px;cursor:pointer;font:600 12px var(--f-disp
       tr[k] = p; msg(''); renderTrade(); draw();
     }
     cv.addEventListener('pointerdown', function (e) {
-      var p = pos(e), hit = lineHit(p);
+      var p = pos(e), hit = lineHit(p, e.pointerType === 'mouse' ? 7 : 22);
       try { cv.setPointerCapture(e.pointerId); } catch (x) {}
       if (hit) { st.ldrag = { key: hit === 'new' ? null : hit, lo: st.geom.lo, hi: st.geom.hi }; e.preventDefault(); draw(); return; }
       drag = { x: e.clientX, pan: st.pan, moved: false };
