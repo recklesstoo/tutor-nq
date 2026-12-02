@@ -1665,9 +1665,16 @@ details.card summary{padding:10px 12px;cursor:pointer;font:600 12px var(--f-disp
         [[ye, C.ink], [ys, C.down], [yt, C.up]].forEach(function (q) { x.strokeStyle = q[1]; x.lineWidth = 1; x.beginPath(); x.moveTo(xa, Math.round(q[0]) + 0.5); x.lineTo(xb, Math.round(q[0]) + 0.5); x.stroke(); });
         tags.push({ y: ye, text: 'Entrada', fg: C.bg, bg: C.ink }, { y: ys, text: 'Stop', fg: C.bg, bg: C.down }, { y: yt, text: 'Objetivo', fg: C.bg, bg: C.up });
       } else if (kb != null) {
-        var c2 = su.r >= 0 ? C.up : C.down;
+        /* estrategia ya cerrada: se queda dibujada (zona de riesgo y objetivo tenues, niveles y resultado) */
+        var c2 = su.r >= 0 ? C.up : C.down, ye2 = Y(su.entry), ys2 = Y(su.stop), yt2 = Y(su.target);
+        x.fillStyle = A(C.down, 0.07); x.fillRect(xa, Math.min(ye2, ys2), xb - xa, Math.abs(ys2 - ye2));
+        x.fillStyle = A(C.up, 0.07); x.fillRect(xa, Math.min(ye2, yt2), xb - xa, Math.abs(yt2 - ye2));
+        x.lineWidth = 1; x.strokeStyle = A(C.ink, 0.55); x.beginPath(); x.moveTo(xa, Math.round(ye2) + 0.5); x.lineTo(xb, Math.round(ye2) + 0.5); x.stroke();
+        x.strokeStyle = A(C.down, 0.6); x.setLineDash([3, 3]); x.beginPath(); x.moveTo(xa, Math.round(ys2) + 0.5); x.lineTo(xb, Math.round(ys2) + 0.5); x.stroke();
+        x.strokeStyle = A(C.up, 0.6); x.beginPath(); x.moveTo(xa, Math.round(yt2) + 0.5); x.lineTo(xb, Math.round(yt2) + 0.5); x.stroke(); x.setLineDash([]);
         x.strokeStyle = c2; x.lineWidth = 1.5; x.setLineDash([2, 3]); x.beginPath(); x.moveTo(xa, Y(su.entry)); x.lineTo(xb, Y(su.exit)); x.stroke(); x.setLineDash([]);
         x.fillStyle = c2; x.beginPath(); x.arc(xb, Y(su.exit), 3, 0, 6.3); x.fill();
+        if (xb <= pw) tags.push({ y: Y(su.exit), text: (su.r >= 0 ? '+' : '') + su.r.toFixed(1) + 'R', fg: C.bg, bg: c2 });
       }
     });
     /* velas */
